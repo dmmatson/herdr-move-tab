@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Run tests with Herdr Core
+        shell: bash
+        run: |
+          core_dir=$(mktemp -d "$RUNNER_TEMP/herdr-core.XXXXXX")
+          archive="$core_dir/herdr-core.tar.gz"
+          curl --fail --silent --show-error --location \
+            https://releases.herdr.dev/core/0.1.23/herdr-core-macos-aarch64.tar.gz \
+            --output "$archive"
+          echo "42627cb9328d181b80aaa82f64e4f404fd7df12f9f8c723269d7208d5ea76d09  $archive" | shasum -a 256 --check
+          tar -xzf "$archive" -C "$core_dir"
+          export HERDR_TEST_HC="$core_dir/Herdr Core.app/Contents/MacOS/herdr-core"
+          test "$("$HERDR_TEST_HC" --version)" = 'hc 0.1.23'
+          bash -n install.sh
+          /usr/bin/python3 -m unittest discover -v -s tests
